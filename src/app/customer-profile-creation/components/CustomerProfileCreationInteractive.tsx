@@ -6,6 +6,7 @@ import PersonalInfoSection from './PersonalInfoSection';
 import CommunicationPreferencesSection from './CommunicationPreferencesSection';
 import ServicePreferencesSection from './ServicePreferencesSection';
 import AdditionalInfoSection from './AdditionalInfoSection';
+import { REFERRAL_TAG } from '@/lib/referrals';
 import ProfilePreviewPanel from './ProfilePreviewPanel';
 import UnsavedChangesModal from './UnsavedChangesModal';
 import Icon from '@/components/ui/AppIcon';
@@ -39,6 +40,7 @@ export interface CustomerProfileData {
     allergies: string;
     specialRequirements: string;
     referralTags: string[];
+    referredByCustomerId: number | null;
     emergencyContact: string;
     emergencyPhone: string;
   };
@@ -109,6 +111,7 @@ const CustomerProfileCreationInteractive = () => {
       allergies: '',
       specialRequirements: '',
       referralTags: [],
+      referredByCustomerId: null,
       emergencyContact: '',
       emergencyPhone: ''
     }
@@ -155,6 +158,7 @@ const CustomerProfileCreationInteractive = () => {
             allergies: result.allergies ?? '',
             specialRequirements: result.specialRequirements ?? '',
             referralTags: result.referralTags ?? [],
+            referredByCustomerId: result.referredByCustomerId ?? null,
             emergencyContact: result.emergencyContact ?? '',
             emergencyPhone: result.emergencyPhone ?? ''
           }
@@ -256,6 +260,13 @@ const CustomerProfileCreationInteractive = () => {
       errors.push('Correo electrónico inválido');
     }
 
+    if (
+      profileData.additionalInfo.referralTags.includes(REFERRAL_TAG) &&
+      !profileData.additionalInfo.referredByCustomerId
+    ) {
+      errors.push('Seleccione el cliente que lo refirió');
+    }
+
     return { isValid: errors.length === 0, errors };
   };
 
@@ -294,6 +305,7 @@ const CustomerProfileCreationInteractive = () => {
             allergies: additionalInfo.allergies,
             specialRequirements: additionalInfo.specialRequirements,
             referralTags: additionalInfo.referralTags,
+            referredByCustomerId: additionalInfo.referredByCustomerId,
             emergencyContact: additionalInfo.emergencyContact,
             emergencyPhone: additionalInfo.emergencyPhone
           }
@@ -468,6 +480,7 @@ const CustomerProfileCreationInteractive = () => {
           />
           
           <AdditionalInfoSection
+            excludeCustomerId={editId ? Number(editId) : null}
             data={profileData.additionalInfo}
             onChange={(data) => handleSectionChange('additionalInfo', data)}
           />

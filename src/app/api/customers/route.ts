@@ -86,6 +86,11 @@ export async function POST(request: Request) {
   const technicianId =
     Number.isInteger(preferredTechnicianId) && preferredTechnicianId > 0 ? preferredTechnicianId : null;
 
+  // Cliente que lo refirió ("¿Cómo nos conoció?" → Referencia de otro cliente). El
+  // premio por referencia lo genera el trigger de la migración 039.
+  const referredByRaw = Number(additionalInfo.referredByCustomerId);
+  const referredById = Number.isInteger(referredByRaw) && referredByRaw > 0 ? referredByRaw : null;
+
   try {
     const { rows } = await pool.query(
       `INSERT INTO customers (
@@ -93,8 +98,8 @@ export async function POST(request: Request) {
          preferred_time_slots, color_preferences, preferred_contact_methods,
          marketing_consent, appointment_reminders, promotional_emails,
          allergies, special_requirements, referral_tags, emergency_contact, emergency_phone,
-         preferred_technician_id
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+         preferred_technician_id, referred_by_customer_id
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
        RETURNING
          id, name, email, phone,
          COALESCE(image_url, '${DEFAULT_IMAGE}') AS image,
@@ -121,6 +126,7 @@ export async function POST(request: Request) {
         additionalInfo.emergencyContact || null,
         additionalInfo.emergencyPhone || null,
         technicianId,
+        referredById,
       ]
     );
 
@@ -156,6 +162,9 @@ export async function POST(request: Request) {
         { error: 'Ya existe un cliente registrado con ese correo electrónico' },
         { status: 409 }
       );
+    }
+    if (error?.code === '23503') {
+      return NextResponse.json({ error: 'El cliente que lo refirió no existe' }, { status: 400 });
     }
     console.error('Error creating customer:', error);
     return NextResponse.json({ error: 'Error al guardar el cliente' }, { status: 500 });

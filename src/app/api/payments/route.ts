@@ -3,6 +3,7 @@ import { pool } from '@/lib/db';
 import { getSession, hasPermission } from '@/lib/auth';
 import { computeTipAmount, formatReceiptNumber, type TipType } from '@/lib/payments';
 import { autoAssignTip } from '@/lib/tips';
+import { redeemReferralReward } from '@/lib/referrals';
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
@@ -76,6 +77,12 @@ export async function POST(request: Request) {
     if (subtotal <= 0) {
       await client.query('ROLLBACK');
       return NextResponse.json({ error: 'La cita no tiene servicios que cobrar' }, { status: 400 });
+    }
+
+    // Descuento por referencia (un solo uso): se canjea aquí, dentro de la transacción,
+    // y queda como un descuento más de la cita antes de sumar los descuentos.
+    if (body?.applyReferralDiscount) {
+      await redeemReferralReward(client, { appointmentId, customerId, userId: user.id });
     }
 
     const { rows: discountRows } = await client.query(

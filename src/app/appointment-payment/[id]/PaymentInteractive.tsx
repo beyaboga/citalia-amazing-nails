@@ -12,6 +12,7 @@ import {
   type TipSetting,
   type ReceiptSettings,
 } from '@/lib/payments';
+import type { ReferralRewardInfo } from '@/lib/referrals';
 
 interface ServiceLine {
   serviceId: number;
@@ -65,6 +66,10 @@ const PaymentInteractive = ({ appointmentId }: { appointmentId: number }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
+  // Descuento por referencia disponible para este cliente (un solo uso por referido).
+  const [referralReward, setReferralReward] = useState<ReferralRewardInfo | null>(null);
+  const [applyReferral, setApplyReferral] = useState(true);
+
   // Propina
   const [tipMode, setTipMode] = useState<TipMode>('none');
   const [tipValue, setTipValue] = useState<number | ''>('');
@@ -97,9 +102,11 @@ const PaymentInteractive = ({ appointmentId }: { appointmentId: number }) => {
       fetch('/api/receipt-settings').then((r) => (r.ok ? r.json() : null)),
       fetch(`/api/appointments/${appointmentId}/payment`).then((r) => (r.ok ? r.json() : null)),
       fetch(`/api/appointments/${appointmentId}/combinable`).then((r) => (r.ok ? r.json() : [])),
+      fetch(`/api/appointments/${appointmentId}/referral-reward`).then((r) => (r.ok ? r.json() : null)),
     ])
-      .then(([appt, methodList, tips, header, existing, combinableList]) => {
+      .then(([appt, methodList, tips, header, existing, combinableList, reward]) => {
         setAppointment(appt);
+        setReferralReward(reward && reward.rewardId ? reward : null);
         setCombinable(Array.isArray(combinableList) ? combinableList : []);
         setMethods(methodList.filter((m: PaymentMethod) => m.isActive && m.type !== 'SPLIT_PAYMENT'));
         setTipPresets(tips.filter((t: TipSetting) => t.isActive));
@@ -162,8 +169,16 @@ const PaymentInteractive = ({ appointmentId }: { appointmentId: number }) => {
   );
   const subtotal =
     Math.round(((appointment?.totalPrice ?? 0) + selectedCandidates.reduce((s, c) => s + c.subtotal, 0)) * 100) / 100;
-  const discountAmount =
+  // Descuento por referencia: % sobre lo que queda de ESTA cita tras sus otros descuentos
+  // (misma regla que redeemReferralReward en el servidor).
+  const useReferral = Boolean(referralReward) && applyReferral;
+  const referralDiscount =
+    useReferral && referralReward && appointment
+      ? Math.round(((appointment.totalPrice - baseDiscount) * referralReward.percentage) / 100 * 100) / 100
+      : 0;
+  const otherDiscounts =
     Math.round((baseDiscount + selectedCandidates.reduce((s, c) => s + c.discountAmount, 0)) * 100) / 100;
+  const discountAmount = Math.round((otherDiscounts + referralDiscount) * 100) / 100;
   const afterDiscount = Math.round((subtotal - discountAmount) * 100) / 100;
 
   const tipAmount = useMemo(() => {
@@ -202,6 +217,7 @@ const PaymentInteractive = ({ appointmentId }: { appointmentId: number }) => {
           body: JSON.stringify({
             appointmentIds: [appointment.id, ...selectedCandidates.map((c) => c.appointmentId)],
             tip: tipPayload,
+            applyReferralDiscount: useReferral,
             details: [{ paymentMethodId: singleMethodId, reference: singleReference }],
           }),
         });
@@ -239,6 +255,7 @@ const PaymentInteractive = ({ appointmentId }: { appointmentId: number }) => {
           appointmentId,
           split: useSplit,
           tip: tipPayload,
+          applyReferralDiscount: useReferral,
           details,
         }),
       });
@@ -358,6 +375,31 @@ const PaymentInteractive = ({ appointmentId }: { appointmentId: number }) => {
         </div>
       )}
 
+      {/* Aviso: el cliente tiene un descuento por referencia sin canjear */}
+      {referralReward && (
+        <label className="flex items-start gap-3 bg-success/10 border border-success/30 rounded-lg p-4 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={applyReferral}
+            onChange={(e) => setApplyReferral(e.target.checked)}
+            className="w-4 h-4 accent-primary flex-shrink-0 mt-0.5"
+          />
+          <div>
+            <p className="font-medium text-foreground text-sm flex items-center gap-1.5">
+              <Icon name="GiftIcon" size={18} className="text-success flex-shrink-0" />
+              Este cliente tiene un descuento por referencia del {referralReward.percentage}%
+            </p>
+            <p className="caption text-xs text-muted-foreground mt-0.5">
+              Por haber referido a {referralReward.referredCustomerName}. Es de un solo uso: al cobrar con el
+              descuento aplicado queda canjeado.
+              {referralReward.pendingCount > 1 &&
+                ` Tiene ${referralReward.pendingCount - 1} más para próximas visitas.`}
+              {!applyReferral && ' No se aplicará en este cobro y queda disponible para otra visita.'}
+            </p>
+          </div>
+        </label>
+      )}
+
       {/* Resumen del servicio */}
       <div className="bg-card rounded-lg border border-border shadow-warm overflow-hidden">
         <div className="bg-primary/5 px-5 py-4 border-b border-border">
@@ -394,10 +436,18 @@ const PaymentInteractive = ({ appointmentId }: { appointmentId: number }) => {
               <span className="text-muted-foreground">Subtotal</span>
               <span className="tabular-nums text-foreground">{money(subtotal)}</span>
             </div>
-            {discountAmount > 0 && (
+            {otherDiscounts > 0 && (
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">Descuentos</span>
-                <span className="tabular-nums text-success">− {money(discountAmount)}</span>
+                <span className="tabular-nums text-success">− {money(otherDiscounts)}</span>
+              </div>
+            )}
+            {referralDiscount > 0 && referralReward && (
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">
+                  Descuento por referencia ({referralReward.percentage}%)
+                </span>
+                <span className="tabular-nums text-success">− {money(referralDiscount)}</span>
               </div>
             )}
             {tipAmount > 0 && (

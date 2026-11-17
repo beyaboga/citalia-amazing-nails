@@ -49,7 +49,7 @@ export interface AppointmentDraft {
   originalPrices?: Record<number, number>;
   /** Descuentos ya aplicados a la cita (código y/o ajuste manual). */
   discounts?: {
-    discountType: 'CODE' | 'MANUAL';
+    discountType: 'CODE' | 'MANUAL' | 'REFERRAL';
     discountCode: string | null;
     discountName: string | null;
     discountAmount: number;
@@ -124,7 +124,7 @@ const AppointmentModal = ({
     }[];
     discounts: {
       id: number;
-      discountType: 'CODE' | 'MANUAL';
+      discountType: 'CODE' | 'MANUAL' | 'REFERRAL';
       discountCode: string | null;
       reason: string | null;
       discountAmount: number;
@@ -522,7 +522,9 @@ const AppointmentModal = ({
                         <span className="text-muted-foreground">
                           {discount.discountType === 'CODE'
                             ? `Descuento ${discount.discountCode}`
-                            : 'Ajuste manual'}
+                            : discount.discountType === 'REFERRAL'
+                              ? 'Descuento por referencia'
+                              : 'Ajuste manual'}
                         </span>
                         {discount.reason && (
                           <p className="text-muted-foreground/80 truncate">{discount.reason}</p>
@@ -762,7 +764,9 @@ const AppointmentModal = ({
                                   <span className="font-medium text-foreground truncate">
                                     {discount.discountType === 'CODE'
                                       ? `Código ${discount.discountCode}`
-                                      : 'Ajuste manual'}
+                                      : discount.discountType === 'REFERRAL'
+                                        ? 'Descuento por referencia'
+                                        : 'Ajuste manual'}
                                   </span>
                                   <span className="font-semibold text-success tabular-nums flex-shrink-0">
                                     − L {discount.discountAmount.toLocaleString()}

@@ -39,12 +39,15 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       c.emergency_contact AS "emergencyContact",
       c.emergency_phone AS "emergencyPhone",
       c.preferred_technician_id AS "preferredTechnicianId",
+      c.referred_by_customer_id AS "referredByCustomerId",
+      referrer.name AS "referredByCustomerName",
       COALESCE(favids.ids, '{}') AS "favoriteServiceIds",
       0 AS "loyaltyPoints",
       COALESCE(stats.total_appointments, 0)::int AS "totalAppointments",
       COALESCE(stats.lifetime_value, 0)::numeric AS "lifetimeValue",
       COALESCE(favs.service_preferences, '{}') AS "servicePreferences"
     FROM customers c
+    LEFT JOIN customers referrer ON referrer.id = c.referred_by_customer_id
     LEFT JOIN (
       SELECT customer_id, COUNT(*) AS total_appointments, SUM(total_price) AS lifetime_value
       FROM appointments
@@ -194,6 +197,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     values.push(Number.isInteger(technicianId) && technicianId > 0 ? technicianId : null);
   }
 
+  // Cliente que lo refirió; null lo quita. El premio lo mantiene el trigger (039).
+  if (body.referredByCustomerId !== undefined) {
+    const referredBy = Number(body.referredByCustomerId);
+    const referredById =
+      body.referredByCustomerId && Number.isInteger(referredBy) && referredBy > 0 ? referredBy : null;
+    if (referredById !== null && referredById === Number(id)) {
+      return NextResponse.json({ error: 'Un cliente no puede referirse a sí mismo' }, { status: 400 });
+    }
+    fields.push(`referred_by_customer_id = $${paramIndex++}`);
+    values.push(referredById);
+  }
+
   const favoriteServiceIds: number[] | null = Array.isArray(body.favoriteServiceIds)
     ? body.favoriteServiceIds.map((v: unknown) => Number(v)).filter((v: number) => Number.isInteger(v))
     : null;
@@ -247,6 +262,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         { error: 'Ya existe un cliente registrado con ese correo electrónico' },
         { status: 409 }
       );
+    }
+
+    if (error?.code === '23503') {
+      return NextResponse.json({ error: 'El cliente que lo refirió no existe' }, { status: 400 });
     }
 
     console.error('Error updating customer:', error);

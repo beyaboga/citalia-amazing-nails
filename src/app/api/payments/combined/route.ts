@@ -3,6 +3,7 @@ import { pool } from '@/lib/db';
 import { getSession, hasPermission } from '@/lib/auth';
 import { computeTipAmount, formatReceiptNumber, type TipType } from '@/lib/payments';
 import { loadAppointmentBilling } from '@/lib/combinedCheckout';
+import { redeemReferralReward } from '@/lib/referrals';
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
@@ -71,6 +72,15 @@ export async function POST(request: Request) {
       if (existing.length > 0) {
         await client.query('ROLLBACK');
         return NextResponse.json({ error: `La cita ${id} ya tiene un pago registrado` }, { status: 409 });
+      }
+
+      // Descuento por referencia (un solo uso): se aplica a la cita primaria.
+      if (body?.applyReferralDiscount && id === appointmentIds[0]) {
+        await redeemReferralReward(client, {
+          appointmentId: id,
+          customerId: lockRows[0].customerId,
+          userId: user.id,
+        });
       }
 
       const billing = await loadAppointmentBilling(client, id);

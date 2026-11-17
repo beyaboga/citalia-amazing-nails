@@ -2,11 +2,14 @@
 
 import Icon from '@/components/ui/AppIcon';
 import TagsCombobox from './TagsCombobox';
+import ReferrerCombobox from './ReferrerCombobox';
+import { REFERRAL_TAG } from '@/lib/referrals';
 
 interface AdditionalInfoData {
   allergies: string;
   specialRequirements: string;
   referralTags: string[];
+  referredByCustomerId: number | null;
   emergencyContact: string;
   emergencyPhone: string;
 }
@@ -14,9 +17,11 @@ interface AdditionalInfoData {
 interface AdditionalInfoSectionProps {
   data: AdditionalInfoData;
   onChange: (data: AdditionalInfoData) => void;
+  /** Cliente en edición: se excluye del selector de "quién lo refirió". */
+  excludeCustomerId?: number | null;
 }
 
-const AdditionalInfoSection = ({ data, onChange }: AdditionalInfoSectionProps) => {
+const AdditionalInfoSection = ({ data, onChange, excludeCustomerId }: AdditionalInfoSectionProps) => {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     onChange({ ...data, [name]: value });
@@ -74,12 +79,35 @@ const AdditionalInfoSection = ({ data, onChange }: AdditionalInfoSectionProps) =
           </label>
           <TagsCombobox
             selected={data.referralTags}
-            onChange={(tags) => onChange({ ...data, referralTags: tags })}
+            onChange={(tags) =>
+              onChange({
+                ...data,
+                referralTags: tags,
+                // Sin la etiqueta de referencia no hay cliente referente.
+                referredByCustomerId: tags.includes(REFERRAL_TAG) ? data.referredByCustomerId : null,
+              })
+            }
           />
           <p className="caption text-muted-foreground text-xs mt-1">
             Nos ayuda a mejorar nuestras estrategias de marketing
           </p>
         </div>
+
+        {data.referralTags.includes(REFERRAL_TAG) && (
+          <div>
+            <label className="block text-sm font-medium text-foreground mb-2">
+              ¿Qué cliente lo refirió? <span className="text-error">*</span>
+            </label>
+            <ReferrerCombobox
+              value={data.referredByCustomerId}
+              onChange={(customerId) => onChange({ ...data, referredByCustomerId: customerId })}
+              excludeCustomerId={excludeCustomerId}
+            />
+            <p className="caption text-muted-foreground text-xs mt-1">
+              Ese cliente recibirá un 10% de descuento por referencia, válido una sola vez en su próximo cobro.
+            </p>
+          </div>
+        )}
 
         <div className="border-t border-border pt-4 mt-6">
           <div className="flex items-center gap-2 mb-4">
