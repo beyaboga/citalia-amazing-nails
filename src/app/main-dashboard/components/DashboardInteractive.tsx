@@ -7,6 +7,7 @@ import ServicesByCategoryChart from './ServicesByCategoryChart';
 import RevenueByDayChart from './RevenueByDayChart';
 import TopTechniciansChart from './TopTechniciansChart';
 import IncomeVsExpenseChart from './IncomeVsExpenseChart';
+import CustomersByMonthChart from './CustomersByMonthChart';
 import CustomerFollowupCards from './CustomerFollowupCards';
 import CashDeliveriesCards from './CashDeliveriesCards';
 import UpcomingAppointmentsTable from './UpcomingAppointmentsTable';
@@ -51,6 +52,7 @@ interface DashboardData {
   servicesByCategory: { name: string; value: number }[];
   topTechnicians: { name: string; revenue: number }[];
   incomeVsExpense: { month: string; income: number; expenses: number }[];
+  customersByMonth: { month: string; nuevas: number; recurrentes: number }[];
   customerFollowup: { today: number; upcoming: number; overdue: number; lost: number };
   cashDeliveries: { pendingTotal: number; pendingCash: number; pendingTransfers: number; lastDelivery: string | null };
   upcoming: {
@@ -240,6 +242,8 @@ const DashboardInteractive = () => {
       </div>
 
       <IncomeVsExpenseChart data={data.incomeVsExpense} />
+
+      <CustomersByMonthChart data={data.customersByMonth} />
 
       <CustomerFollowupCards data={data.customerFollowup} />
 

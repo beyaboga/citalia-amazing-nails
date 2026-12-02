@@ -82,7 +82,7 @@ export async function GET(request: Request) {
              ${winCols('w.prev_from', 'w.prev_end', 'full_')}
       FROM w`;
 
-  const [mtd, scalars, topService, byDay, revenueByDay, byCategory, topTechs, upcoming, incomeVsExpense, followup, cashPending, customerStats] = await Promise.all([
+  const [mtd, scalars, topService, byDay, revenueByDay, byCategory, topTechs, upcoming, incomeVsExpense, followup, cashPending, customerStats, customersByMonth] = await Promise.all([
     // Comparación MoM: mes en curso (1 → hoy) contra el mes anterior en dos versiones:
     // "al día" (1 → mismo día, acotado al fin de ese mes) y "completo" (todo el mes).
     // Independiente del filtro de período del dashboard.
@@ -233,6 +233,31 @@ export async function GET(request: Request) {
          FROM active_in_period ap JOIN first_visit fv ON fv.customer_id = ap.customer_id`,
       [from, to, prevFrom, prevTo]
     ),
+    // Clientes nuevos vs recurrentes por mes, últimos 6 meses (fijo, no sigue el filtro).
+    // Misma definición que customerStats: "nueva" = su primera visita cae en ese mes;
+    // "recurrente" = vino en el mes pero su primera visita fue antes.
+    pool.query(`
+      WITH first_visit AS (
+        SELECT customer_id, MIN(visit_date) AS first_visit_date
+          FROM customer_category_visits GROUP BY customer_id
+      )
+      SELECT
+        CASE EXTRACT(MONTH FROM m.month)::int
+          WHEN 1 THEN 'Ene' WHEN 2 THEN 'Feb' WHEN 3 THEN 'Mar' WHEN 4 THEN 'Abr'
+          WHEN 5 THEN 'May' WHEN 6 THEN 'Jun' WHEN 7 THEN 'Jul' WHEN 8 THEN 'Ago'
+          WHEN 9 THEN 'Sep' WHEN 10 THEN 'Oct' WHEN 11 THEN 'Nov' WHEN 12 THEN 'Dic' END AS month,
+        COUNT(*) FILTER (WHERE fv.first_visit_date >= m.month::date)::int AS nuevas,
+        COUNT(*) FILTER (WHERE fv.first_visit_date < m.month::date)::int AS recurrentes
+      FROM generate_series(date_trunc('month', (now() ${tz})::date) - interval '5 months',
+                           date_trunc('month', (now() ${tz})::date), interval '1 month') m(month)
+      LEFT JOIN LATERAL (
+        SELECT DISTINCT v.customer_id FROM customer_category_visits v
+         WHERE v.visit_date >= m.month::date
+           AND v.visit_date < (m.month + interval '1 month')::date
+      ) act ON true
+      LEFT JOIN first_visit fv ON fv.customer_id = act.customer_id
+      GROUP BY m.month ORDER BY m.month
+    `),
   ]);
 
   const s = scalars.rows[0];
@@ -302,6 +327,7 @@ export async function GET(request: Request) {
     servicesByCategory: byCategory.rows,
     topTechnicians: topTechs.rows,
     incomeVsExpense: incomeVsExpense.rows,
+    customersByMonth: customersByMonth.rows,
     upcoming: upcoming.rows,
     customerFollowup: followup.rows[0],
     cashDeliveries: {
