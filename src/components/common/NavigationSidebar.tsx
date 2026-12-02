@@ -129,6 +129,12 @@ const NavigationSidebar = ({ isCollapsed = false }: NavigationSidebarProps) => {
           icon: 'DocumentChartBarIcon',
           permission: 'customers.manage',
         },
+        {
+          label: 'Nuevos y Recurrentes',
+          href: '/customers-by-month-report',
+          icon: 'UserPlusIcon',
+          permission: 'reports.view',
+        },
       ],
     },
     {
