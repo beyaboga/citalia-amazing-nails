@@ -14,6 +14,7 @@ interface CustomerHistory {
   totalAppointments: number;
   lastVisit: string | null;
   lifetimeValue: number;
+  lastCharge: { amount: number; date: string; services: string | null } | null;
 }
 
 interface ClientPickerProps {
@@ -48,6 +49,7 @@ const ClientPicker = ({ customers, selectedId, onSelect, newCustomerHref, canCre
           totalAppointments: data.totalAppointments ?? 0,
           lastVisit: data.lastVisit ?? null,
           lifetimeValue: Number(data.lifetimeValue ?? 0),
+          lastCharge: data.lastCharge ?? null,
         });
       })
       // El historial es información de apoyo: si la petición falla se omite, pero
@@ -131,6 +133,18 @@ const ClientPicker = ({ customers, selectedId, onSelect, newCustomerHref, canCre
               </p>
             </div>
           </div>
+
+          {history?.lastCharge && (
+            <div className="mt-3 rounded-lg bg-background border border-border px-3 py-2.5">
+              <p className="caption text-xs text-muted-foreground">Último cobro ({history.lastCharge.date})</p>
+              <p className="font-semibold text-foreground tabular-nums">
+                L {history.lastCharge.amount.toLocaleString()}
+              </p>
+              {history.lastCharge.services && (
+                <p className="caption text-xs text-muted-foreground mt-0.5">{history.lastCharge.services}</p>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <div className="relative">

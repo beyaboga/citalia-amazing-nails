@@ -82,6 +82,26 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     rows[0].lifetimeValue = null;
   }
 
+  // Último cobro (monto de servicios, sin propina) para que, al agendar, se vea cuánto se
+  // le cobró la última vez. Es dato financiero: sigue la misma restricción que lifetimeValue.
+  rows[0].lastCharge = null;
+  if (canViewContact) {
+    const { rows: lastRows } = await pool.query(
+      `SELECT (p.subtotal - p.discount_amount)::float8 AS amount,
+              to_char(a.appointment_date, 'DD/MM/YYYY') AS date,
+              (SELECT string_agg(s.name, ', ' ORDER BY s.name)
+                 FROM appointment_services aps JOIN services s ON s.id = aps.service_id
+                WHERE aps.appointment_id = a.id) AS services
+         FROM payments p
+         JOIN appointments a ON a.id = p.appointment_id
+        WHERE p.customer_id = $1 AND p.voided_at IS NULL AND p.payment_status = 'PAID'
+        ORDER BY a.appointment_date DESC, a.appointment_time DESC, p.id DESC
+        LIMIT 1`,
+      [id]
+    );
+    rows[0].lastCharge = lastRows[0] ?? null;
+  }
+
   return NextResponse.json(rows[0]);
 }
 
