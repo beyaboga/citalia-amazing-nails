@@ -34,14 +34,24 @@ export async function GET(request: Request) {
          LEFT JOIN users u ON u.id = v.employee_id
         WHERE v.visit_date >= $1::date AND v.visit_date < ($1::date + interval '1 month')
         GROUP BY v.customer_id
+     ),
+     -- Visitas desde el inicio del mes elegido hasta hoy (sin tope superior), para ver
+     -- cuánto han vuelto desde entonces sin importar el mes filtrado.
+     visits_to_date AS (
+       SELECT customer_id, COUNT(DISTINCT appointment_id)::int AS visits
+         FROM customer_category_visits
+        WHERE visit_date >= $1::date
+        GROUP BY customer_id
      )
      SELECT c.id, c.name, c.phone,
             CASE WHEN fv.first_visit_date >= $1::date THEN 'NUEVO' ELSE 'RECURRENTE' END AS type,
             to_char(fv.first_visit_date, 'YYYY-MM-DD') AS "firstVisit",
             to_char(im.first_in_month, 'YYYY-MM-DD') AS "firstVisitInMonth",
-            im.visits AS "visitsInMonth", im.spent AS "spentInMonth", im.attendants
+            im.visits AS "visitsInMonth", im.spent AS "spentInMonth", im.attendants,
+            COALESCE(vt.visits, 0) AS "visitsToDate"
        FROM in_month im
        JOIN first_visit fv ON fv.customer_id = im.customer_id
+       LEFT JOIN visits_to_date vt ON vt.customer_id = im.customer_id
        JOIN customers c ON c.id = im.customer_id
       ORDER BY (fv.first_visit_date >= $1::date) DESC, c.name`,
     [monthStart]

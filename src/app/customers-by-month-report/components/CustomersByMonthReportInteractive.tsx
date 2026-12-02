@@ -17,6 +17,7 @@ interface Row {
   visitsInMonth: number;
   spentInMonth: number;
   attendants: string | null;
+  visitsToDate: number;
 }
 
 const TYPE_LABELS = { NUEVO: 'Nuevo', RECURRENTE: 'Recurrente' } as const;
@@ -100,10 +101,11 @@ const CustomersByMonthReportInteractive = () => {
       sortable: true,
       render: (r) => formatLempiras(r.spentInMonth),
     },
+    { key: 'visitsToDate', label: 'Visitas desde el mes a hoy', align: 'right', sortable: true },
   ];
 
   const buildExportData = () => ({
-    headers: ['Cliente', 'Teléfono', 'Tipo', 'Atendida por', 'Primera visita', 'Visitas en el mes', 'Gastado en el mes'],
+    headers: ['Cliente', 'Teléfono', 'Tipo', 'Atendida por', 'Primera visita', 'Visitas en el mes', 'Gastado en el mes', 'Visitas desde el mes a hoy'],
     rows: visible.map((r) => [
       r.name,
       r.phone ?? '',
@@ -112,6 +114,7 @@ const CustomersByMonthReportInteractive = () => {
       r.firstVisit,
       r.visitsInMonth,
       r.spentInMonth,
+      r.visitsToDate,
     ]),
   });
 
