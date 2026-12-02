@@ -27,7 +27,8 @@ export async function GET(request: Request) {
        COALESCE(sales.total_sold, 0)::float8 AS "totalSold",
        COALESCE(comm.total_commission, 0)::float8 AS "totalCommission",
        COALESCE(comm.pending, 0)::float8 AS "pendingCommission",
-       COALESCE(comm.paid, 0)::float8 AS "paidCommission"
+       COALESCE(comm.paid, 0)::float8 AS "paidCommission",
+       COALESCE(sal.salary_paid, 0)::float8 AS "paidSalary"
      FROM team_members tm
      JOIN users u ON u.id = tm.user_id
      LEFT JOIN employee_payment_configs cfg ON cfg.team_member_id = tm.id
@@ -50,6 +51,13 @@ export async function GET(request: Request) {
           AND ($1::date IS NULL OR ce.calculated_at::date >= $1::date)
           AND ($2::date IS NULL OR ce.calculated_at::date <= $2::date)
      ) comm ON true
+     LEFT JOIN LATERAL (
+       SELECT SUM(pp.salary_amount) AS salary_paid
+         FROM payroll_payments pp
+        WHERE pp.team_member_id = tm.id
+          AND ($1::date IS NULL OR (pp.paid_at AT TIME ZONE 'America/Tegucigalpa')::date >= $1::date)
+          AND ($2::date IS NULL OR (pp.paid_at AT TIME ZONE 'America/Tegucigalpa')::date <= $2::date)
+     ) sal ON true
      ORDER BY u.name`,
     [from || null, to || null]
   );
@@ -58,6 +66,8 @@ export async function GET(request: Request) {
   const report = rows.map((r) => ({
     ...r,
     totalToPay: Math.round((r.monthlySalary + r.pendingCommission) * 100) / 100,
+    // Total pagado = sueldo fijo ya pagado en nómina + comisiones pagadas.
+    totalPaid: Math.round((r.paidSalary + r.paidCommission) * 100) / 100,
   }));
 
   return NextResponse.json(report);

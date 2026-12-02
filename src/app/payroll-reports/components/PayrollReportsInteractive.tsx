@@ -17,6 +17,8 @@ interface PayrollRow {
   totalCommission: number;
   pendingCommission: number;
   paidCommission: number;
+  paidSalary: number;
+  totalPaid: number;
   totalToPay: number;
 }
 
@@ -52,10 +54,10 @@ const PayrollReportsInteractive = () => {
   }, [canView, load]);
 
   const buildExportData = () => ({
-    headers: ['Empleado', 'Esquema', 'Servicios', 'Total vendido', 'Sueldo fijo', 'Comisión pendiente', 'Comisión pagada', 'Total a pagar'],
+    headers: ['Empleado', 'Esquema', 'Servicios', 'Total vendido', 'Sueldo fijo', 'Comisión pendiente', 'Comisión pagada', 'Sueldo fijo pagado', 'Total pagado', 'Total a pagar'],
     rows: rows.map((r) => [
       r.name, PAYMENT_SCHEME_LABELS[r.paymentScheme], r.servicesCount,
-      r.totalSold, r.monthlySalary, r.pendingCommission, r.paidCommission, r.totalToPay,
+      r.totalSold, r.monthlySalary, r.pendingCommission, r.paidCommission, r.paidSalary, r.totalPaid, r.totalToPay,
     ]),
   });
 
@@ -73,9 +75,12 @@ const PayrollReportsInteractive = () => {
     (acc, r) => ({
       totalSold: acc.totalSold + r.totalSold,
       pendingCommission: acc.pendingCommission + r.pendingCommission,
+      paidCommission: acc.paidCommission + r.paidCommission,
+      paidSalary: acc.paidSalary + r.paidSalary,
+      totalPaid: acc.totalPaid + r.totalPaid,
       totalToPay: acc.totalToPay + r.totalToPay,
     }),
-    { totalSold: 0, pendingCommission: 0, totalToPay: 0 }
+    { totalSold: 0, pendingCommission: 0, paidCommission: 0, paidSalary: 0, totalPaid: 0, totalToPay: 0 }
   );
 
   return (
@@ -153,6 +158,8 @@ const PayrollReportsInteractive = () => {
                   <th className="px-4 py-3 text-right caption font-semibold text-muted-foreground uppercase tracking-wider">Sueldo fijo</th>
                   <th className="px-4 py-3 text-right caption font-semibold text-muted-foreground uppercase tracking-wider">Com. pendiente</th>
                   <th className="px-4 py-3 text-right caption font-semibold text-muted-foreground uppercase tracking-wider">Com. pagada</th>
+                  <th className="px-4 py-3 text-right caption font-semibold text-muted-foreground uppercase tracking-wider">Sueldo fijo pagado</th>
+                  <th className="px-4 py-3 text-right caption font-semibold text-muted-foreground uppercase tracking-wider">Total pagado</th>
                   <th className="px-4 py-3 text-right caption font-semibold text-muted-foreground uppercase tracking-wider">Total a pagar</th>
                 </tr>
               </thead>
@@ -173,6 +180,8 @@ const PayrollReportsInteractive = () => {
                     <td className="px-4 py-3 text-right text-foreground">{formatLempiras(r.monthlySalary)}</td>
                     <td className="px-4 py-3 text-right text-warning-foreground">{formatLempiras(r.pendingCommission)}</td>
                     <td className="px-4 py-3 text-right text-success">{formatLempiras(r.paidCommission)}</td>
+                    <td className="px-4 py-3 text-right text-success">{formatLempiras(r.paidSalary)}</td>
+                    <td className="px-4 py-3 text-right font-semibold text-foreground">{formatLempiras(r.totalPaid)}</td>
                     <td className="px-4 py-3 text-right font-semibold text-foreground">{formatLempiras(r.totalToPay)}</td>
                   </tr>
                 ))}
@@ -183,7 +192,9 @@ const PayrollReportsInteractive = () => {
                   <td className="px-4 py-3 text-right font-semibold text-foreground">{formatLempiras(totals.totalSold)}</td>
                   <td className="px-4 py-3"></td>
                   <td className="px-4 py-3 text-right font-semibold text-warning-foreground">{formatLempiras(totals.pendingCommission)}</td>
-                  <td className="px-4 py-3"></td>
+                  <td className="px-4 py-3 text-right font-semibold text-success">{formatLempiras(totals.paidCommission)}</td>
+                  <td className="px-4 py-3 text-right font-semibold text-success">{formatLempiras(totals.paidSalary)}</td>
+                  <td className="px-4 py-3 text-right font-semibold text-foreground">{formatLempiras(totals.totalPaid)}</td>
                   <td className="px-4 py-3 text-right font-semibold text-foreground">{formatLempiras(totals.totalToPay)}</td>
                 </tr>
               </tfoot>
