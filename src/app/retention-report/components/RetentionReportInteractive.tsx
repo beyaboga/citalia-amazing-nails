@@ -29,9 +29,19 @@ interface NotReturnedRow {
   attendants: string | null;
 }
 
+interface TechnicianRow {
+  attendants: string;
+  nuevas: number;
+  ticketPrimera: number;
+  volvieron: number;
+  pctVolvio: number;
+  gastoProm: number;
+}
+
 interface RetentionData {
   days: number;
   cohorts: Cohort[];
+  byTechnician: TechnicianRow[];
   notReturned: NotReturnedRow[];
   summary: { count: number; avgFirstTicket: number };
 }
@@ -155,6 +165,43 @@ const RetentionReportInteractive = () => {
             </table>
           </div>
         )}
+      </div>
+
+      {/* Retención según la técnica que atendió la primera visita */}
+      <div className="bg-card rounded-lg border border-border shadow-warm overflow-hidden">
+        <div className="p-6 pb-4">
+          <h3 className="text-xl font-heading font-semibold text-foreground mb-1">Retención según quién la atendió la primera vez</h3>
+          <p className="caption text-muted-foreground">
+            Solo clientas nuevas cuya primera visita fue hace más de 60 días (últimos 6 meses), para comparar de
+            forma justa. Con pocas clientas por técnica, las diferencias pueden ser casualidad.
+          </p>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50">
+              <tr>
+                <th className="px-4 py-3 text-left caption font-semibold text-muted-foreground uppercase tracking-wider">Atendida por</th>
+                <th className={thClass}>Nuevas</th>
+                <th className={thClass}>Ticket 1ª visita</th>
+                <th className={thClass}>Volvieron</th>
+                <th className={thClass}>% volvió</th>
+                <th className={thClass}>Gasto prom.</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {(data?.byTechnician ?? []).map((t) => (
+                <tr key={t.attendants} className="hover:bg-muted/20">
+                  <td className="px-4 py-3 font-medium text-foreground">{t.attendants}</td>
+                  <td className="px-4 py-3 text-right text-foreground">{t.nuevas}</td>
+                  <td className="px-4 py-3 text-right text-foreground">{formatLempiras(t.ticketPrimera)}</td>
+                  <td className="px-4 py-3 text-right text-foreground">{t.volvieron}</td>
+                  <td className="px-4 py-3 text-right font-semibold text-foreground">{t.pctVolvio}%</td>
+                  <td className="px-4 py-3 text-right text-foreground">{formatLempiras(t.gastoProm)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Lista de clientas que no volvieron */}

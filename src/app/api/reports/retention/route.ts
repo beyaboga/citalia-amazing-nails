@@ -44,7 +44,7 @@ export async function GET(request: Request) {
       SELECT (date_trunc('month', (SELECT d FROM today)) - interval '5 months')::date AS d
     )`;
 
-  const [cohorts, notReturned] = await Promise.all([
+  const [cohorts, notReturned, byTechnician] = await Promise.all([
     pool.query(
       `${base}
        SELECT to_char(date_trunc('month', first_d), 'YYYY-MM') AS month,
@@ -90,12 +90,34 @@ export async function GET(request: Request) {
         ORDER BY cu.first_d DESC, c.name`,
       [days]
     ),
+    // Retención según quién atendió la PRIMERA visita. Solo clientas con primera visita
+    // de hace más de 60 días, para comparar técnicas de forma justa (las más recientes
+    // aún no han tenido tiempo de volver).
+    pool.query(
+      `${base}
+       SELECT COALESCE(tech.attendants, 'Sin técnica') AS attendants,
+              COUNT(*)::int AS nuevas,
+              ROUND(AVG(cu.first_ticket), 0)::float8 AS "ticketPrimera",
+              COUNT(*) FILTER (WHERE cu.visits >= 2)::int AS volvieron,
+              ROUND(100.0 * COUNT(*) FILTER (WHERE cu.visits >= 2) / COUNT(*), 0)::int AS "pctVolvio",
+              ROUND(AVG(cu.total), 0)::float8 AS "gastoProm"
+         FROM cust cu
+         LEFT JOIN LATERAL (
+           SELECT string_agg(DISTINCT u.name, ', ' ORDER BY u.name) AS attendants
+             FROM customer_category_visits v JOIN users u ON u.id = v.employee_id
+            WHERE v.appointment_id = cu.first_appointment_id
+         ) tech ON true
+        WHERE cu.first_d >= (SELECT d FROM window_start)
+          AND cu.first_d <= (SELECT d FROM today) - 60
+        GROUP BY 1 ORDER BY nuevas DESC`
+    ),
   ]);
 
   const rows = notReturned.rows;
   return NextResponse.json({
     days,
     cohorts: cohorts.rows,
+    byTechnician: byTechnician.rows,
     notReturned: rows,
     summary: {
       count: rows.length,
