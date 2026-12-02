@@ -135,6 +135,12 @@ const NavigationSidebar = ({ isCollapsed = false }: NavigationSidebarProps) => {
           icon: 'UserPlusIcon',
           permission: 'reports.view',
         },
+        {
+          label: 'Retención de Nuevas',
+          href: '/retention-report',
+          icon: 'ArrowUturnLeftIcon',
+          permission: 'reports.view',
+        },
       ],
     },
     {
